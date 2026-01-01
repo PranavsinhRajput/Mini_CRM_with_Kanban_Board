@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { DndProvider } from 'react-dnd'
+import { HTML5Backend } from 'react-dnd-html5-backend'
 import Navbar from '../components/common/Navbar'
 import SearchFilter from '../components/leads/SearchFilter'
 import KanbanColumn from '../components/leads/KanbanColumn'
@@ -17,6 +19,7 @@ const Dashboard = () => {
   const [editingLead, setEditingLead] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filters, setFilters] = useState({ status: '', source: '' })
+  const [updatingLeadId, setUpdatingLeadId] = useState(null)
 
   useEffect(() => {
     fetchLeads()
@@ -110,6 +113,29 @@ const Dashboard = () => {
     setEditingLead(null)
   }
 
+  // Handle drag and drop
+  const handleDropLead = async (leadId, newStatus) => {
+    setUpdatingLeadId(leadId)
+
+    // Optimistic update
+    const oldLeads = [...leads]
+    const updatedLeads = leads.map((lead) =>
+      lead.id === leadId ? { ...lead, status: newStatus } : lead
+    )
+    setLeads(updatedLeads)
+
+    try {
+      await leadService.updateLeadStatus(leadId, newStatus)
+      // Success - the optimistic update is already applied
+    } catch (err) {
+      // Revert on error
+      setLeads(oldLeads)
+      alert(err.response?.data?.message || 'Failed to update lead status')
+    } finally {
+      setUpdatingLeadId(null)
+    }
+  }
+
   const getLeadsByStatus = (status) => {
     return filteredLeads.filter((lead) => lead.status === status)
   }
@@ -126,11 +152,14 @@ const Dashboard = () => {
   }
 
   return (
-    <>
+    <DndProvider backend={HTML5Backend}>
       <Navbar />
       <div className="container-fluid mt-4">
         <div className="d-flex justify-content-between align-items-center mb-4">
-          <h2 className="mb-0">Lead Management Dashboard</h2>
+          <div>
+            <h2 className="mb-0">Lead Management Dashboard</h2>
+            <small className="text-muted">Drag and drop leads between columns to update status</small>
+          </div>
           <button
             className="btn btn-primary"
             onClick={() => setShowForm(!showForm)}
@@ -140,6 +169,13 @@ const Dashboard = () => {
         </div>
 
         {error && <ErrorMessage message={error} onRetry={fetchLeads} />}
+
+        {updatingLeadId && (
+          <div className="alert alert-info d-flex align-items-center" role="alert">
+            <span className="spinner-border spinner-border-sm me-2"></span>
+            Updating lead status...
+          </div>
+        )}
 
         {showForm && (
           <div className="mb-4">
@@ -151,10 +187,7 @@ const Dashboard = () => {
           </div>
         )}
 
-        <SearchFilter
-          onSearch={setSearchTerm}
-          onFilterChange={setFilters}
-        />
+        <SearchFilter onSearch={setSearchTerm} onFilterChange={setFilters} />
 
         <div className="row row-cols-1 row-cols-md-3 row-cols-lg-5 g-3">
           {LEAD_STATUSES.map((status) => (
@@ -164,6 +197,7 @@ const Dashboard = () => {
               leads={getLeadsByStatus(status)}
               onEdit={handleEditClick}
               onDelete={handleDeleteLead}
+              onDropLead={handleDropLead}
             />
           ))}
         </div>
@@ -179,7 +213,7 @@ const Dashboard = () => {
           </div>
         )}
       </div>
-    </>
+    </DndProvider>
   )
 }
 

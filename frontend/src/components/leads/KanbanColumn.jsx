@@ -1,6 +1,21 @@
+import { useDrop } from 'react-dnd'
 import LeadCard from './LeadCard'
 
-const KanbanColumn = ({ status, leads, onEdit, onDelete }) => {
+const KanbanColumn = ({ status, leads, onEdit, onDelete, onDropLead }) => {
+  const [{ isOver, canDrop }, drop] = useDrop({
+    accept: 'LEAD',
+    drop: (item) => {
+      if (item.currentStatus !== status) {
+        onDropLead(item.id, status)
+      }
+    },
+    canDrop: (item) => item.currentStatus !== status,
+    collect: (monitor) => ({
+      isOver: monitor.isOver(),
+      canDrop: monitor.canDrop()
+    })
+  })
+
   const getColumnColor = (status) => {
     switch (status) {
       case 'New':
@@ -18,6 +33,21 @@ const KanbanColumn = ({ status, leads, onEdit, onDelete }) => {
     }
   }
 
+  const getDropStyle = () => {
+    if (isOver && canDrop) {
+      return {
+        backgroundColor: '#e3f2fd',
+        border: '2px dashed #2196f3'
+      }
+    }
+    if (canDrop) {
+      return {
+        border: '2px dashed #ddd'
+      }
+    }
+    return {}
+  }
+
   return (
     <div className="col">
       <div className={`card border-${getColumnColor(status)}`}>
@@ -26,9 +56,21 @@ const KanbanColumn = ({ status, leads, onEdit, onDelete }) => {
             {status} <span className="badge bg-light text-dark">{leads.length}</span>
           </h5>
         </div>
-        <div className="card-body" style={{ minHeight: '500px', maxHeight: '70vh', overflowY: 'auto' }}>
+        <div
+          ref={drop}
+          className="card-body"
+          style={{
+            minHeight: '500px',
+            maxHeight: '70vh',
+            overflowY: 'auto',
+            transition: 'all 0.3s ease',
+            ...getDropStyle()
+          }}
+        >
           {leads.length === 0 ? (
-            <p className="text-muted text-center mt-4">No leads</p>
+            <p className="text-muted text-center mt-4">
+              {isOver && canDrop ? 'Drop here' : 'No leads'}
+            </p>
           ) : (
             leads.map((lead) => (
               <LeadCard

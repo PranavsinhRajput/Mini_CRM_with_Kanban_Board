@@ -1,6 +1,23 @@
+import { useDrag } from 'react-dnd'
+
 const LeadCard = ({ lead, onEdit, onDelete }) => {
+  const [{ isDragging }, drag] = useDrag({
+    type: 'LEAD',
+    item: { id: lead.id, currentStatus: lead.status },
+    collect: (monitor) => ({
+      isDragging: monitor.isDragging()
+    })
+  })
+
   return (
-    <div className="card mb-3 shadow-sm">
+    <div
+      ref={drag}
+      className="card mb-3 shadow-sm"
+      style={{
+        opacity: isDragging ? 0.5 : 1,
+        cursor: 'move'
+      }}
+    >
       <div className="card-body">
         <h6 className="card-title fw-bold">{lead.name}</h6>
         
